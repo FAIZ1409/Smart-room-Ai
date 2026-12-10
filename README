@@ -1,0 +1,251 @@
+<div align="center">
+
+# 🏠 Smart Room AI
+
+### Your room sees you walk in, and switches the lights on.
+
+Webcam-based occupancy detection that runs **in your browser**, with a live dashboard and automatic light control.
+
+![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![TensorFlow.js](https://img.shields.io/badge/TensorFlow.js-COCO--SSD-FF6F00?logo=tensorflow&logoColor=white)
+![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Drizzle_ORM-4169E1?logo=postgresql&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-green)
+
+</div>
+
+---
+
+## 📖 Table of Contents
+
+- [Features](#-features)
+- [How It Works](#-how-it-works)
+- [Tech Stack](#-tech-stack)
+- [Getting Started](#-getting-started)
+- [Configuration](#-configuration)
+- [Backend Operations](#-backend-operations)
+- [Project Structure](#-project-structure)
+- [Known Issues](#-known-issues)
+- [Troubleshooting](#-troubleshooting)
+- [Roadmap](#-roadmap)
+
+---
+
+## ✨ Features
+
+| | Feature | Description |
+|---|---|---|
+| 👁️ | **Live person detection** | COCO-SSD checks the webcam feed every 500 ms and draws a box with a confidence score around each person |
+| 💡 | **Light automation** | The *Main Light* switches on when someone is detected, with a configurable auto-off timeout |
+| 🎛️ | **Manual override** | Toggle any device by hand, or flip it between `auto` and `manual` |
+| 📊 | **Dashboard** | Current occupancy, light status, active device count, trend chart and activity feed |
+| ⚙️ | **Adjustable timeout** | Slider from 0 to 300 seconds |
+| 🔒 | **Video stays local** | Detection runs client-side. Only the **person count** is sent to the server |
+
+> **Note:** Devices are simulated. Their state lives in the database, and no physical hardware is controlled.
+
+---
+
+## 🧠 How It Works
+
+```mermaid
+flowchart LR
+    A[📷 Webcam] --> B[🧠 COCO-SSD<br/>in browser]
+    B -->|count changed| C[🚀 Express API]
+    C --> D[(🐘 PostgreSQL)]
+    C --> E{Main Light<br/>in auto mode?}
+    E -->|yes| F[💡 Update light state]
+    F --> D
+    D -->|polling| G[📊 React dashboard]
+```
+
+1. The browser loads the COCO-SSD model.
+2. Every 500 ms it detects objects and keeps those labelled `person` with a score above 0.5.
+3. When the count **changes**, it is sent to the server and logged.
+4. If *Main Light* is in `auto` mode, the server applies the rules below.
+5. The dashboard polls devices every 1 s and history every 5 s.
+
+### Automation rules
+
+| Condition | Action |
+|---|---|
+| Count above 0 | Light turns **ON**, motion timer resets |
+| Count is 0 and the timeout has passed | Light turns **OFF** (see [Known Issues](#-known-issues)) |
+| Device in `manual` mode | Automation leaves it alone |
+
+---
+
+## 🛠 Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| **Frontend** | React 18, TypeScript, Vite 7, Wouter, TanStack Query |
+| **UI** | Tailwind CSS, shadcn/ui (Radix), Framer Motion, Recharts, Lucide |
+| **Vision** | TensorFlow.js, COCO-SSD, react-webcam |
+| **Backend** | Node.js, Express 4, Zod |
+| **Database** | PostgreSQL, Drizzle ORM |
+| **Build** | Vite (client), esbuild (server) |
+
+---
+
+## 🚀 Getting Started
+
+> ⚠️ **Before you start:** the code imports `shared/schema.ts` and `shared/routes.ts`, which are **not included** in this copy of the project. Add the `shared/` folder to the project root first, or the app will not start.
+
+### Prerequisites
+
+- **Node.js** 20.19+ or 22.12+
+- **PostgreSQL** (local or hosted)
+- A **webcam** and a modern browser
+- An internet connection (to download the model)
+
+### Installation
+
+```bash
+# 1. Clone
+git clone https://github.com/<your-username>/Smart-room-Ai.git
+cd Smart-room-Ai
+
+# 2. Install
+npm install
+
+# 3. Point to your database (the app does not read .env files by itself)
+export DATABASE_URL="postgresql://user:password@localhost:5432/smartroom"
+# PowerShell: $env:DATABASE_URL="postgresql://user:password@localhost:5432/smartroom"
+
+# 4. Create the tables
+npm run db:push
+
+# 5. Run
+npm run dev
+```
+
+Open **http://localhost:5000** and allow camera access. 🎉
+
+On first run the server seeds a 10-second timeout, a *Main Light* (`auto`), an *AC Unit* (`manual`) and 10 random sample occupancy records.
+
+### Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server (API and client on one port) |
+| `npm run build` | Production build into `dist/` |
+| `npm start` | Run the production build |
+| `npm run check` | TypeScript type check |
+| `npm run db:push` | Sync the schema to the database |
+
+---
+
+## ⚙ Configuration
+
+| Name | Where | Default | Purpose |
+|---|---|---|---|
+| `DATABASE_URL` | Environment | *required* | PostgreSQL connection string |
+| `PORT` | Environment | `5000` | Server port |
+| `timeout_seconds` | Dashboard → Configuration | `10` | Idle time before auto-off |
+
+---
+
+## 🔌 Backend Operations
+
+The exact URL paths are defined in `shared/routes.ts`.
+
+| Contract | Method | Purpose |
+|---|---|---|
+| `api.occupancy.log` | `POST` | Log `{ count }` and run automation |
+| `api.occupancy.history` | `GET` | Latest 100 records, newest first |
+| `api.occupancy.analytics` | `GET` | Hourly average and peak for the last 24 h |
+| `api.devices.list` | `GET` | List devices |
+| `api.devices.toggle` | `POST` | Set `isOn` and `mode` for a device |
+| `api.settings.list` | `GET` | List settings |
+| `api.settings.update` | `PUT` | Update a setting's `value` |
+
+---
+
+## 📁 Project Structure
+
+```text
+Smart-room-Ai/
+├── client/
+│   ├── index.html
+│   └── src/
+│       ├── components/
+│       │   ├── VisionProcessor.tsx   # Webcam + AI detection
+│       │   ├── DeviceCard.tsx        # Device toggle and mode
+│       │   ├── MetricCard.tsx        # Summary tiles
+│       │   ├── OccupancyChart.tsx    # Trend chart
+│       │   ├── ActivityLog.tsx       # Recent events
+│       │   └── ui/                   # shadcn/ui primitives
+│       ├── hooks/                    # Data fetching and mutations
+│       ├── lib/                      # Helpers and query client
+│       └── pages/                    # Dashboard, 404
+├── server/
+│   ├── index.ts                      # App entry point
+│   ├── routes.ts                     # API and automation logic
+│   ├── storage.ts                    # Database queries
+│   ├── db.ts                         # Drizzle connection
+│   ├── vite.ts                       # Dev middleware
+│   └── static.ts                     # Production file serving
+├── shared/                           # Schema and API contracts (required)
+├── script/build.ts                   # Production build
+└── drizzle.config.ts
+```
+
+---
+
+## 🐞 Known Issues
+
+- **Auto-off can fail to fire.** The server checks the timeout only when it receives a count, and the browser sends one only when the count changes. If the room empties before the timeout has elapsed since the last change, the light stays on. If it empties later, the light turns off immediately. A server-side timer would fix this.
+- **Chart and activity feed order.** History arrives newest first, so the chart plots the *oldest* 20 of the last 100 records in reverse time order, and the activity feed shows oldest first.
+- **Manual override is not temporary.** The dashboard says it is, but a device stays in `manual` until you click its mode badge.
+- **"vs last hour" is a static label.** No hourly comparison is calculated.
+- **No authentication.** Anyone who can reach the server can control devices. Do not expose it publicly.
+
+---
+
+## 🩺 Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `Cannot find module '@shared/...'` or an unresolved import | Add the missing `shared/` folder |
+| `DATABASE_URL must be set` | Set the variable in the same terminal you run from |
+| Camera is blank | Allow camera permission. Use `localhost` or HTTPS |
+| "Could not load AI vision model" | Check your internet connection and reload |
+| `ENOTSUP` on startup (can happen on Windows) | Remove `reusePort: true` in `server/index.ts` |
+| `npm start` fails on Windows | Change the script to `cross-env NODE_ENV=production node dist/index.cjs` |
+
+---
+
+## 🗺 Roadmap
+
+Ideas for future work:
+
+- [ ] Server-side auto-off timer
+- [ ] Correct history ordering
+- [ ] Show the hourly analytics on the dashboard
+- [ ] Control real hardware (ESP32, relays, MQTT)
+- [ ] Authentication
+- [ ] Multiple rooms and cameras
+- [ ] Tests and CI
+
+---
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a branch: `git checkout -b feature/my-feature`
+3. Commit your changes
+4. Open a pull request
+
+## 📄 License
+
+MIT, as declared in `package.json`.
+
+---
+
+<div align="center">
+
+**If you like this project, give it a ⭐**
+
+</div>
